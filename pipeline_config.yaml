@@ -1,0 +1,172 @@
+general:
+  environment: production
+  log_level: INFO
+  timezone: UTC
+
+# Data processing
+data_processing:
+  batch_size: 1000
+  window_size: 60
+  checkpoint_interval: 300
+
+# Streaming configuration  
+streaming:
+  kafka:
+    bootstrap_servers: localhost:9092
+    topic: network-traffic
+    consumer_group: ddos-detector
+    auto_offset_reset: latest
+    max_poll_records: 500
+  spark:
+    app_name: DDoSDetectionStreaming
+    master: local[*]
+    checkpoint_dir: /tmp/spark-checkpoint
+    trigger_interval: 10
+  flink:
+    parallelism: 2
+    checkpoint_interval: 10000
+    state_backend: filesystem
+    state_dir: /tmp/flink-state
+
+# ML Configuration
+ml:
+  models:
+    isolation_forest:
+      enabled: true
+      params:
+        n_estimators: 100
+        contamination: 0.1
+        random_state: 42
+    random_forest:
+      enabled: true
+      params:
+        n_estimators: 50
+        max_depth: 12
+        min_samples_leaf: 2
+        n_jobs: -1
+        class_weight: balanced
+        random_state: 42
+    xgboost:
+      enabled: true
+      params:
+        n_estimators: 200
+        max_depth: 5
+        learning_rate: 0.1
+        subsample: 0.8
+        colsample_bytree: 0.8
+        tree_method: hist
+        n_jobs: -1
+        random_state: 42
+
+  feature_engineering:
+    time_windows: [60, 300]
+    categorical_features: ["protocol", "service", "country", "flags"]
+    numeric_features: ["packet_size", "response_time_ms", "bytes_sent", "bytes_received", "ttl"]
+    target_column: "is_attack"
+    feature_selection:
+      method: mutual_info
+      top_k: 40
+
+  training:
+    test_size: 0.2
+    validation_size: 0.2
+    cross_validation_folds: 5
+    handle_imbalance: false
+    random_state: 42
+
+# Hyperparameter tuning
+tuning:
+  enabled: false
+  method: randomized
+  n_iter: 20
+  cv_folds: 3
+  subsample_rows: 120000
+  n_jobs: -1
+
+# Detection thresholds
+detection:
+  anomaly_threshold: -0.5
+  confidence_threshold: 0.7
+  attack_thresholds:
+    syn_flood:
+      requests_per_minute: 100
+      incomplete_connections: 0.8
+    udp_flood:
+      requests_per_minute: 150
+      unique_ports: 20
+    http_flood:
+      requests_per_minute: 80
+      avg_packet_size: 500
+    amplification:
+      bytes_ratio: 10
+      protocol: UDP
+    slowloris:
+      response_time_ms: 5000
+      packet_size: 500
+    port_scan:
+      unique_ports: 50
+      scan_rate: 100
+
+# Database configuration
+database:
+  host: localhost
+  port: 5432
+  database: ddos_detection
+  user: postgres
+  password: postgres
+  pool_size: 10
+  timescaledb:
+    enabled: true
+    chunk_interval: 1h
+    retention_days: 30
+
+# Alerting configuration
+alerting:
+  enabled: true
+  channels:
+    email:
+      enabled: false
+      smtp_server: smtp.gmail.com
+      smtp_port: 587
+      from_email: alerts@example.com
+      to_emails: ["admin@example.com"]
+    slack:
+      enabled: false
+      webhook_url: ""
+    webhook:
+      enabled: false
+      url: http://localhost:8080/alerts
+    log_file:
+      enabled: true
+      path: /var/log/ddos/alerts.log
+  
+  severity_levels:
+    CRITICAL:
+      threshold: 0.9
+      cooldown: 60
+      channels: [log_file]
+    HIGH:
+      threshold: 0.7
+      cooldown: 300
+      channels: [log_file]
+    MEDIUM:
+      threshold: 0.5
+      cooldown: 600
+      channels: [log_file]
+    LOW:
+      threshold: 0.3
+      cooldown: 1800
+      channels: [log_file]
+
+# Monitoring
+monitoring:
+  metrics:
+    enabled: true
+    port: 9090
+    interval: 60
+  grafana:
+    enabled: true
+    url: http://localhost:3000
+  prometheus:
+    enabled: true
+    pushgateway: localhost:9091

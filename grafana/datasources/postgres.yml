@@ -1,0 +1,17 @@
+datasources:
+  - name: TimescaleDB
+    type: postgres
+    access: proxy
+    isDefault: true
+    url: postgres:5432
+    database: ddos
+    user: ddos_app
+    secureJsonData:
+      password: 'ddos_pass'
+    jsonData:
+      postgresVersion: 1400
+      sslmode: 'disable'
+      timescaledb: true
+      maxOpenConns: 100
+      maxIdleConns: 25
+      connMaxLifetime: 14400

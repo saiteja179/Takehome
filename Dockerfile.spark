@@ -1,0 +1,36 @@
+# Dockerfile.spark
+FROM apache/spark:3.5.7-scala2.12-java17-python3-ubuntu
+
+# We’ll install system libs and Python deps as root
+USER root
+WORKDIR /app
+
+# --- OS packages ---
+# - build-essential & python3-dev: compile wheels (e.g., scipy, xgboost if needed)
+# - libsnappy-dev: for python-snappy (you have it in requirements)
+# - libgomp1: OpenMP runtime needed by xgboost/scikit-learn
+# - ca-certificates: clean TLS for pip
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        build-essential \
+        python3-dev \
+        libsnappy-dev \
+        libgomp1 \
+        ca-certificates && \
+    rm -rf /var/lib/apt/lists/*
+
+# --- Python packages ---
+# IMPORTANT: Do NOT install pyspark inside a Spark image (version mismatches, bloat).
+# We strip pyspark from your requirements on-the-fly.
+COPY requirements.txt /tmp/requirements.txt
+RUN python3 -m pip install --upgrade pip && \
+    grep -vE '^(pyspark|apache-spark)$' /tmp/requirements.txt > /tmp/requirements.nospark.txt && \
+    pip install --no-cache-dir -r /tmp/requirements.nospark.txt && \
+    rm -f /tmp/requirements.txt /tmp/requirements.nospark.txt
+
+# Quality-of-life env
+ENV PYTHONUNBUFFERED=1 \
+    PYSPARK_PYTHON=python3 \
+    PYSPARK_DRIVER_PYTHON=python3
+
+# Leave the command/entrypoint to docker-compose (spark-submit, etc.)

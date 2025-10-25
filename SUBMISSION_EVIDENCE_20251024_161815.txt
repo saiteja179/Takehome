@@ -1,0 +1,359 @@
+======================================================================
+DDOS DETECTION PIPELINE - SUBMISSION EVIDENCE
+======================================================================
+Date: Fri, Oct 24, 2025  4:18:15 PM
+System: MINGW64_NT-10.0-26100 DESKTOP-RSB67VQ 3.6.4-b9f03e96.x86_64 2025-07-16 18:17 UTC x86_64 Msys
+
+======================================================================
+REQUIREMENT 1: STREAM PROCESSING
+======================================================================
+
+1.1 - Spark Containers Status:
+NAME              IMAGE                                                COMMAND                  SERVICE           CREATED        STATUS        PORTS
+spark-master      apache/spark:3.5.7-scala2.12-java17-python3-ubuntu   "/opt/entrypoint.sh …"   spark-master      38 hours ago   Up 38 hours   0.0.0.0:7077->7077/tcp, [::]:7077->7077/tcp, 0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp, 0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+spark-streaming   ddos_takehome-spark-streaming                        "/opt/entrypoint.sh …"   spark-streaming   38 hours ago   Up 38 hours   
+spark-worker      apache/spark:3.5.7-scala2.12-java17-python3-ubuntu   "/opt/entrypoint.sh …"   spark-worker      38 hours ago   Up 38 hours   0.0.0.0:8081->8081/tcp, [::]:8081->8081/tcp
+
+1.2 - Total Events Processed:
+ total_events 
+--------------
+      5538350
+(1 row)
+
+
+1.3 - Real-Time Detection Verification:
+ total_events | attacks_detected | normal_traffic | detection_rate_pct 
+--------------+------------------+----------------+--------------------
+      5540409 |          5248909 |         291500 |              94.74
+(1 row)
+
+
+1.4 - Attack Type Breakdown:
+  attack_type  |  count  | percentage 
+---------------+---------+------------
+ SYN_FLOOD     | 1860485 |      35.45
+ UDP_FLOOD     | 1231894 |      23.47
+ HTTP_FLOOD    | 1140448 |      21.73
+ AMPLIFICATION | 1016082 |      19.36
+(4 rows)
+
+
+1.5 - Data Quality (NULL Check):
+ total_events | null_source_ips | null_dest_ips | data_quality_pct 
+--------------+-----------------+---------------+------------------
+      5540409 |            5282 |             0 |            99.90
+(1 row)
+
+
+1.6 - Stateful Processing (Per-IP Statistics):
+   source_ip   | event_count | unique_ports_targeted | attacks | avg_confidence 
+---------------+-------------+-----------------------+---------+----------------
+ 192.168.7.153 |       22296 |                  1444 |   20876 |          0.936
+ 192.168.5.249 |       22170 |                  1444 |   20764 |          0.937
+ 192.168.2.98  |       22110 |                  1437 |   20718 |          0.937
+ 192.168.5.112 |       11883 |                   781 |   11134 |          0.937
+ 192.168.9.108 |       11856 |                   778 |   11121 |          0.938
+ 192.168.4.198 |       11678 |                   767 |   10977 |          0.940
+ 192.168.9.57  |       11674 |                   764 |   10968 |          0.940
+ 192.168.5.36  |       11602 |                   798 |   10858 |          0.936
+ 192.168.9.193 |       11587 |                   766 |   10866 |          0.938
+ 192.168.5.192 |       11548 |                   809 |   10789 |          0.934
+(10 rows)
+
+
+======================================================================
+REQUIREMENT 2: BATCH PROCESSING
+======================================================================
+
+2.1 - Batch Processor Availability:
+-rw-r--r-- 1 saite 197609 32K Oct  9 20:56 src/batch/batch_processor.py
+
+2.2 - Historical Aggregate Statistics:
+  attack_type  | total_attacks | avg_confidence |          first_seen           |           last_seen           |    duration     
+---------------+---------------+----------------+-------------------------------+-------------------------------+-----------------
+ SYN_FLOOD     |       1860485 |          1.000 | 2025-10-23 06:56:15.719272+00 | 2025-10-23 07:58:46.868746+00 | 01:02:31.149474
+ UDP_FLOOD     |       1236334 |          1.000 | 2025-10-23 08:43:48.672134+00 | 2025-10-23 08:53:47.388594+00 | 00:09:58.71646
+ HTTP_FLOOD    |       1140448 |          1.000 | 2025-10-23 07:18:12.615123+00 | 2025-10-23 08:23:47.365525+00 | 01:05:34.750402
+ AMPLIFICATION |       1016082 |          1.000 | 2025-10-23 09:08:47.933879+00 | 2025-10-23 09:18:47.530694+00 | 00:09:59.596815
+(4 rows)
+
+
+2.3 - Top 10 Attackers:
+   source_ip   | attack_count |                  attack_types                  |         first_attack          |          last_attack          
+---------------+--------------+------------------------------------------------+-------------------------------+-------------------------------
+ 192.168.7.153 |        20896 | {AMPLIFICATION,HTTP_FLOOD,SYN_FLOOD,UDP_FLOOD} | 2025-10-23 06:56:15.870607+00 | 2025-10-23 09:18:46.704774+00
+ 192.168.5.249 |        20775 | {AMPLIFICATION,HTTP_FLOOD,SYN_FLOOD,UDP_FLOOD} | 2025-10-23 06:56:17.855648+00 | 2025-10-23 09:18:45.899299+00
+ 192.168.2.98  |        20740 | {AMPLIFICATION,HTTP_FLOOD,SYN_FLOOD,UDP_FLOOD} | 2025-10-23 06:56:15.822328+00 | 2025-10-23 09:18:46.025265+00
+ 192.168.5.112 |        11145 | {AMPLIFICATION,HTTP_FLOOD,SYN_FLOOD,UDP_FLOOD} | 2025-10-23 06:56:19.199689+00 | 2025-10-23 09:18:44.571424+00
+ 192.168.9.108 |        11131 | {AMPLIFICATION,HTTP_FLOOD,SYN_FLOOD,UDP_FLOOD} | 2025-10-23 06:56:16.164505+00 | 2025-10-23 09:18:46.463671+00
+ 192.168.4.198 |        10985 | {AMPLIFICATION,HTTP_FLOOD,SYN_FLOOD,UDP_FLOOD} | 2025-10-23 06:56:16.955903+00 | 2025-10-23 09:18:45.804402+00
+ 192.168.9.57  |        10977 | {AMPLIFICATION,HTTP_FLOOD,SYN_FLOOD,UDP_FLOOD} | 2025-10-23 06:56:18.834901+00 | 2025-10-23 09:18:46.453529+00
+ 0.0.0.0       |        10883 | {AMPLIFICATION,HTTP_FLOOD,SYN_FLOOD,UDP_FLOOD} | 2025-10-23 06:56:15.754788+00 | 2025-10-23 09:18:42.942637+00
+ 192.168.9.193 |        10877 | {AMPLIFICATION,HTTP_FLOOD,SYN_FLOOD,UDP_FLOOD} | 2025-10-23 06:56:15.905534+00 | 2025-10-23 09:18:45.671284+00
+ 192.168.5.36  |        10869 | {AMPLIFICATION,HTTP_FLOOD,SYN_FLOOD,UDP_FLOOD} | 2025-10-23 06:56:15.803066+00 | 2025-10-23 09:18:43.075797+00
+(10 rows)
+
+
+2.4 - Hourly Attack Pattern:
+          hour          | total_events | attacks | attack_rate_pct 
+------------------------+--------------+---------+-----------------
+ 2025-10-23 09:00:00+00 |      1072448 | 1016082 |           94.74
+ 2025-10-23 08:00:00+00 |      2493145 | 2258011 |           90.57
+ 2025-10-23 07:00:00+00 |      1898733 | 1898733 |          100.00
+ 2025-10-23 06:00:00+00 |        84962 |   84962 |          100.00
+(4 rows)
+
+
+======================================================================
+REQUIREMENT 3: DATA STORAGE
+======================================================================
+
+3.1 - Database Overview:
+ total_records | unique_source_ips | unique_dest_ips | table_size |        earliest_event         |         latest_event          
+---------------+-------------------+-----------------+------------+-------------------------------+-------------------------------
+       5551461 |               600 |              10 | 48 kB      | 2025-10-23 06:56:15.719272+00 | 2025-10-23 09:18:47.530694+00
+(1 row)
+
+
+3.2 - Schema Design (Tables):
+     tablename     | size  
+-------------------+-------
+ alerts            | 72 kB
+ attack_stats      | 16 kB
+ model_performance | 16 kB
+ network_events    | 48 kB
+(4 rows)
+
+
+3.3 - Schema Design (Indexes):
+     tablename     |          indexname           | index_size 
+-------------------+------------------------------+------------
+ alerts            | alerts_pkey                  | 8192 bytes
+ alerts            | alerts_timestamp_idx         | 8192 bytes
+ alerts            | idx_alerts_alert_id          | 8192 bytes
+ alerts            | idx_alerts_attack_type       | 8192 bytes
+ alerts            | idx_alerts_severity          | 8192 bytes
+ alerts            | idx_alerts_source_ip         | 8192 bytes
+ alerts            | idx_alerts_status            | 8192 bytes
+ alerts            | idx_alerts_time              | 8192 bytes
+ attack_stats      | attack_stats_pkey            | 8192 bytes
+ model_performance | model_performance_pkey       | 8192 bytes
+ network_events    | idx_network_events_attack    | 8192 bytes
+ network_events    | idx_network_events_dest_ip   | 8192 bytes
+ network_events    | idx_network_events_source_ip | 8192 bytes
+ network_events    | idx_network_events_time      | 8192 bytes
+ network_events    | network_events_timestamp_idx | 8192 bytes
+(15 rows)
+
+
+3.4 - TimescaleDB Hypertables:
+TimescaleDB info not available
+
+3.5 - Continuous Aggregates:
+        view_name        | materialized_only 
+-------------------------+-------------------
+ ca_attack_rate_1m       | t
+ ca_daily_alert_severity | t
+ ca_top_sources_5m       | t
+(3 rows)
+
+
+======================================================================
+REQUIREMENT 4: ALERTING LOGIC
+======================================================================
+
+4.1 - Alert Generation Verification:
+ total_alerts | unique_attack_types | unique_attacker_ips 
+--------------+---------------------+---------------------
+      5262229 |                   4 |                 600
+(1 row)
+
+
+4.2 - Alert Severity Distribution:
+  attack_type  | alert_count | avg_confidence | min_confidence | max_confidence 
+---------------+-------------+----------------+----------------+----------------
+ SYN_FLOOD     |     1860485 |          1.000 |              1 |              1
+ UDP_FLOOD     |     1251825 |          1.000 |              1 |              1
+ HTTP_FLOOD    |     1140448 |          1.000 |              1 |              1
+ AMPLIFICATION |     1016082 |          1.000 |              1 |              1
+(4 rows)
+
+
+4.3 - Detection Method Evidence (Confidence Distribution):
+ confidence_score |  count  
+------------------+---------
+             1.00 | 5271001
+(1 row)
+
+
+======================================================================
+BONUS 1: MULTIPLE TECHNOLOGIES (SPARK)
+======================================================================
+
+Spark Cluster Status:
+NAME              IMAGE                                                COMMAND                  SERVICE           CREATED        STATUS        PORTS
+spark-master      apache/spark:3.5.7-scala2.12-java17-python3-ubuntu   "/opt/entrypoint.sh …"   spark-master      38 hours ago   Up 38 hours   0.0.0.0:7077->7077/tcp, [::]:7077->7077/tcp, 0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp, 0.0.0.0:8080->8080/tcp, [::]:8080->8080/tcp
+spark-streaming   ddos_takehome-spark-streaming                        "/opt/entrypoint.sh …"   spark-streaming   38 hours ago   Up 38 hours   
+spark-worker      apache/spark:3.5.7-scala2.12-java17-python3-ubuntu   "/opt/entrypoint.sh …"   spark-worker      38 hours ago   Up 38 hours   0.0.0.0:8081->8081/tcp, [::]:8081->8081/tcp
+
+Spark Master UI Status:
+{
+  "url" : "spark://spark-master:7077",
+  "workers" : [ {
+    "id" : "worker-20251023092322-spark-worker-35605",
+    "host" : "spark-worker",
+    "port" : 35605,
+    "webuiaddress" : "http://spark-worker:8081",
+    "cores" : 2,
+    "coresused" : 2,
+    "coresfree" : 0,
+    "memory" : 2048,
+    "memoryused" : 1024,
+    "memoryfree" : 1024,
+    "resources" : { },
+    "resourcesused" : { },
+    "resourcesfree" : { },
+    "state" : "ALIVE",
+    "lastheartbeat" : 1761347939337
+  } ],
+  "aliveworkers" : 1,
+
+======================================================================
+BONUS 2: ML DATA PREPARATION
+======================================================================
+
+Feature Engineering Files:
+-rw-r--r-- 1 saite 197609 20K Oct  9 20:56 src/ml/feature_engineering.py
+-rwxr-xr-x 1 saite 197609 11K Oct  9 20:56 src/ml/01_build_features.py
+
+Data Quality Files:
+-rwxr-xr-x 1 saite 197609 15K Oct  9 20:56 src/utils/data_quality.py
+
+======================================================================
+BONUS 3: ML IMPLEMENTATION
+======================================================================
+
+Trained Models:
+-rw-r--r-- 1 saite 197609 2.3K Oct 23 01:53 models/feature_engineer_20251023_085357.pkl
+-rw-r--r-- 1 saite 197609 1.4M Oct 23 01:53 models/isolation_forest_20251023_085357.pkl
+-rw-r--r-- 1 saite 197609 5.9K Oct 23 01:53 models/isolation_forest_scaler_20251023_085357.pkl
+-rw-r--r-- 1 saite 197609 2.2M Oct 23 01:53 models/random_forest_20251023_085357.pkl
+
+Training Results:
+Training metrics found:
+{
+  "isolation_forest": {
+    "train_anomaly_scores": {
+      "mean": -0.4636141145477574,
+      "std": 0.038759119958463824,
+      "min": -0.7181039358256566,
+      "max": -0.38854087196666354
+    },
+    "val_anomaly_scores": {
+      "mean": -0.4635127987408472,
+      "std": 0.038633186550817745,
+      "min": -0.7140074975003557,
+      "max": -0.39076754090462795
+    }
+  },
+  "random_forest": {
+    "train_accuracy": 1.0,
+    "val_accuracy": 0.9999209932965851,
+    "val_f1": 0.9999584803819804,
+    "val_roc_auc": 0.9999997470038202,
+    "classification_report": {
+      "False": {
+        "precision": 0.9992490613266584,
+        "recall": 0.9991240145163309,
+        "f1-score": 0.9991865340091359,
+        "support": 7991.0
+      },
+      "True": {
+        "precision": 0.9999552867080158,
+        "recall": 0.9999616740763453,
+        "f1-score": 0.9999584803819804,
+        "support": 156552.0
+      },
+      "accuracy": 0.9999209932965851,
+      "macro avg": {
+        "precision": 0.9996021740173371,
+        "recall": 0.9995428442963381,
+        "f1-score": 0.9995725071955581,
+        "support": 164543.0
+      },
+      "weighted avg": {
+        "precision": 0.9999209890045436,
+        "recall": 0.9999209932965851,
+        "f1-score": 0.9999209909508566,
+        "support": 164543.0
+      }
+    },
+    "confusion_matrix": [
+      [
+        7984,
+
+ML Model Wrapper:
+-rwxr-xr-x 1 saite 197609 19K Oct  9 20:56 src/ml/ml_model_wrapper.py
+
+======================================================================
+BONUS 4: PERFORMANCE OPTIMIZATION
+======================================================================
+
+Database Optimization Evidence:
+- Indexes created: 15
+- Hypertables: TimescaleDB enabled
+- Continuous aggregates: Pre-computed views
+
+======================================================================
+BONUS 5: VISUALIZATION
+======================================================================
+
+Grafana Status:
+NAME      IMAGE                    COMMAND     SERVICE   CREATED        STATUS        PORTS
+grafana   grafana/grafana:10.0.3   "/run.sh"   grafana   37 hours ago   Up 37 hours   0.0.0.0:3000->3000/tcp, [::]:3000->3000/tcp
+
+Grafana Health:
+{
+  "commit": "eb8dd72637",
+  "database": "ok",
+  "version": "10.0.3"
+}
+Dashboard Files:
+
+======================================================================
+BONUS 6: PRODUCTION CONSIDERATIONS
+======================================================================
+
+Error Handling Evidence:
+18
+try/except blocks in spark_streaming.py
+
+Logging Evidence:
+45
+logging statements in spark_streaming.py
+
+Health Checks in Docker Compose:
+3
+health checks configured
+
+======================================================================
+SYSTEM PERFORMANCE SUMMARY
+======================================================================
+
+      metric      |  value  
+------------------+---------
+ Normal Traffic   | 291500
+ Total Events     | 5564683
+ Detection Rate   | 94.76%
+ Attacks Detected | 5273183
+ Data Quality     | 99.91%
+ Unique Attackers | 600
+(6 rows)
+
+
+======================================================================
+EVIDENCE COLLECTION COMPLETE
+======================================================================
+
+Generated: Fri, Oct 24, 2025  4:19:18 PM
+

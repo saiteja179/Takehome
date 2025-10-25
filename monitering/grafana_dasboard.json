@@ -1,0 +1,218 @@
+{
+  "dashboard": {
+    "id": null,
+    "uid": "ddos-detection",
+    "title": "DDoS Attack Detection Dashboard",
+    "tags": ["security", "ddos", "monitoring"],
+    "timezone": "browser",
+    "schemaVersion": 30,
+    "version": 1,
+    "refresh": "10s",
+    "panels": [
+      {
+        "id": 1,
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 0,
+          "y": 0
+        },
+        "type": "graph",
+        "title": "Network Traffic Timeline",
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": "PostgreSQL",
+            "rawSql": "SELECT timestamp, COUNT(*) as total_events FROM network_events WHERE $__timeFilter(timestamp) GROUP BY timestamp ORDER BY timestamp",
+            "format": "time_series"
+          },
+          {
+            "refId": "B",
+            "datasource": "PostgreSQL",
+            "rawSql": "SELECT timestamp, COUNT(*) as attack_events FROM network_events WHERE is_attack = TRUE AND $__timeFilter(timestamp) GROUP BY timestamp ORDER BY timestamp",
+            "format": "time_series"
+          }
+        ],
+        "xaxis": {
+          "mode": "time"
+        },
+        "yaxis": {
+          "label": "Events"
+        }
+      },
+      {
+        "id": 2,
+        "gridPos": {
+          "h": 8,
+          "w": 12,
+          "x": 12,
+          "y": 0
+        },
+        "type": "stat",
+        "title": "Current Threat Level",
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": "PostgreSQL",
+            "rawSql": "SELECT threat_level FROM current_threat_level",
+            "format": "table"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "mappings": [
+              {
+                "type": "value",
+                "value": "LOW",
+                "color": "green"
+              },
+              {
+                "type": "value",
+                "value": "MEDIUM",
+                "color": "yellow"
+              },
+              {
+                "type": "value",
+                "value": "HIGH",
+                "color": "orange"
+              },
+              {
+                "type": "value",
+                "value": "CRITICAL",
+                "color": "red"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "id": 3,
+        "gridPos": {
+          "h": 8,
+          "w": 8,
+          "x": 0,
+          "y": 8
+        },
+        "type": "piechart",
+        "title": "Attack Type Distribution",
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": "PostgreSQL",
+            "rawSql": "SELECT attack_type, COUNT(*) FROM network_events WHERE is_attack = TRUE AND $__timeFilter(timestamp) GROUP BY attack_type",
+            "format": "table"
+          }
+        ]
+      },
+      {
+        "id": 4,
+        "gridPos": {
+          "h": 8,
+          "w": 8,
+          "x": 8,
+          "y": 8
+        },
+        "type": "table",
+        "title": "Top Attackers",
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": "PostgreSQL",
+            "rawSql": "SELECT * FROM top_attackers_24h LIMIT 10",
+            "format": "table"
+          }
+        ]
+      },
+      {
+        "id": 5,
+        "gridPos": {
+          "h": 8,
+          "w": 8,
+          "x": 16,
+          "y": 8
+        },
+        "type": "gauge",
+        "title": "Model Performance",
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": "PostgreSQL",
+            "rawSql": "SELECT accuracy FROM model_performance ORDER BY timestamp DESC LIMIT 1",
+            "format": "table"
+          }
+        ],
+        "fieldConfig": {
+          "defaults": {
+            "min": 0,
+            "max": 1,
+            "thresholds": {
+              "steps": [
+                {
+                  "value": 0.7,
+                  "color": "red"
+                },
+                {
+                  "value": 0.85,
+                  "color": "yellow"
+                },
+                {
+                  "value": 0.95,
+                  "color": "green"
+                }
+              ]
+            }
+          }
+        }
+      },
+      {
+        "id": 6,
+        "gridPos": {
+          "h": 8,
+          "w": 24,
+          "x": 0,
+          "y": 16
+        },
+        "type": "logs",
+        "title": "Recent Alerts",
+        "targets": [
+          {
+            "refId": "A",
+            "datasource": "PostgreSQL",
+            "rawSql": "SELECT timestamp, severity, attack_type, source_ip, confidence FROM alerts WHERE $__timeFilter(timestamp) ORDER BY timestamp DESC LIMIT 100",
+            "format": "table"
+          }
+        ]
+      }
+    ],
+    "templating": {
+      "list": [
+        {
+          "name": "time_range",
+          "type": "interval",
+          "current": {
+            "text": "1h",
+            "value": "1h"
+          },
+          "options": [
+            {
+              "text": "5m",
+              "value": "5m"
+            },
+            {
+              "text": "15m",
+              "value": "15m"
+            },
+            {
+              "text": "1h",
+              "value": "1h"
+            },
+            {
+              "text": "24h",
+              "value": "24h"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "id": null,
+  "title": "DDoS Investigations",
+  "schemaVersion": 38,
+  "version": 1,
+  "panels": [
+    {
+      "type": "table",
+      "title": "Recent Alerts (last 24h)",
+      "gridPos": { "h": 20, "w": 24, "x": 0, "y": 0 },
+      "datasource": "TimescaleDB",
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT \"timestamp\", alert_id, source_ip, dest_ip, attack_type, severity, confidence, anomaly_score, status, message FROM ddos.alerts WHERE $__timeFilter(\"timestamp\") ORDER BY \"timestamp\" DESC LIMIT 1000"
+        }
+      ],
+      "options": { "showHeader": true }
+    }
+  ],
+  "time": { "from": "now-24h", "to": "now" }
+}

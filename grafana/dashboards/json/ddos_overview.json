@@ -1,0 +1,79 @@
+{
+  "id": null,
+  "title": "DDoS Overview",
+  "timezone": "browser",
+  "schemaVersion": 38,
+  "version": 1,
+  "panels": [
+    {
+      "type": "timeseries",
+      "title": "Attack rate (1m) by type",
+      "gridPos": { "h": 9, "w": 24, "x": 0, "y": 0 },
+      "datasource": "TimescaleDB",
+      "fieldConfig": { "defaults": {}, "overrides": [] },
+      "targets": [
+        {
+          "format": "time_series",
+          "group": [],
+          "metricColumn": "none",
+          "rawQuery": true,
+          "rawSql": "SELECT bucket as time, attacks, attack_type as metric FROM ddos.ca_attack_rate_1m WHERE $__timeFilter(bucket) AND attack_type <> 'NORMAL' ORDER BY time",
+          "refId": "A",
+          "table": "ddos.ca_attack_rate_1m",
+          "timeColumn": "bucket",
+          "timeColumnType": "timestamp"
+        }
+      ],
+      "options": { "legend": { "displayMode": "table", "placement": "right" } }
+    },
+    {
+      "type": "table",
+      "title": "Top sources (5m buckets, last hour)",
+      "gridPos": { "h": 10, "w": 12, "x": 0, "y": 9 },
+      "datasource": "TimescaleDB",
+      "targets": [
+        {
+          "rawQuery": true,
+          "rawSql": "SELECT bucket, source_ip, attacks, events, total_bytes FROM ddos.ca_top_sources_5m WHERE bucket >= now() - interval '1 hour' ORDER BY attacks DESC LIMIT 50",
+          "refId": "B",
+          "format": "table",
+          "table": "ddos.ca_top_sources_5m"
+        }
+      ],
+      "options": { "showHeader": true }
+    },
+    {
+      "type": "bargauge",
+      "title": "Daily alert mix by severity (last 30d)",
+      "gridPos": { "h": 10, "w": 12, "x": 12, "y": 9 },
+      "datasource": "TimescaleDB",
+      "targets": [
+        {
+          "rawQuery": true,
+          "rawSql": "SELECT day as time, alert_count, severity as metric FROM ddos.ca_daily_alert_severity WHERE $__timeFilter(day) ORDER BY day",
+          "refId": "C",
+          "format": "time_series"
+        }
+      ],
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "gradient"
+      },
+      "fieldConfig": { "defaults": { "min": 0 }, "overrides": [] }
+    }
+  ],
+  "templating": {
+    "list": [
+      {
+        "name": "attack_type",
+        "type": "query",
+        "datasource": "TimescaleDB",
+        "query": "SELECT DISTINCT attack_type FROM ddos.ca_attack_rate_1m WHERE attack_type <> 'NORMAL' ORDER BY 1;",
+        "includeAll": true,
+        "multi": true,
+        "refresh": 1
+      }
+    ]
+  },
+  "time": { "from": "now-24h", "to": "now" }
+}

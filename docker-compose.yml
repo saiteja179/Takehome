@@ -1,0 +1,285 @@
+services:
+  postgres:
+    image: timescale/timescaledb:latest-pg14
+    container_name: postgres
+    environment:
+      POSTGRES_USER: ddos_app
+      POSTGRES_PASSWORD: ddos_pass
+      POSTGRES_DB: ddos      
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./sql/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - pgdata:/var/lib/postgresql/data
+    networks: 
+      - ddos-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ddos_app -d ddos"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - ddos-net
+    command: redis-server --appendonly yes
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.4.0
+    container_name: zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+      ZOOKEEPER_SYNC_LIMIT: 2
+    ports:
+      - "2181:2181"
+    volumes:
+      - zk_data:/var/lib/zookeeper/data
+      - zk_logs:/var/lib/zookeeper/log
+    networks:
+      - ddos-net
+
+  kafka:
+    image: confluentinc/cp-kafka:7.4.0
+    container_name: kafka
+    depends_on:
+      zookeeper:
+        condition: service_started
+    ports:
+      - "9092:9092"
+      - "9093:9093"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,PLAINTEXT_HOST://localhost:9093
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_DELETE_TOPIC_ENABLE: "true"
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    networks: 
+      - ddos-net
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-topics --bootstrap-server localhost:9092 --list"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  spark-master:
+    image: apache/spark:3.5.7-scala2.12-java17-python3-ubuntu
+    container_name: spark-master
+    # use spark-class to start master in official image
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master", "--host", "spark-master"]
+    environment:
+      - SPARK_MASTER_HOST=spark-master
+    ports:
+      - "7077:7077"
+      - "8080:8080"
+      - "8000:8000"   # metrics if you expose them from driver
+    volumes:
+      - ./:/app
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./src:/app/src
+      - ./reports:/app/reports
+    networks:
+      - ddos-net
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  spark-worker:
+    image: apache/spark:3.5.7-scala2.12-java17-python3-ubuntu
+    container_name: spark-worker
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
+    environment:
+      - SPARK_WORKER_CORES=2
+      - SPARK_WORKER_MEMORY=2g
+      - SPARK_LOCAL_HOSTNAME=spark-worker
+      - SPARK_WORKER_HOST=spark-worker
+    depends_on:
+      - spark-master
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./:/app
+      - ./data:/app/data
+    networks:
+      - ddos-net
+
+  spark-streaming:
+    build:
+      context: .
+      dockerfile: Dockerfile.spark
+    container_name: spark-streaming
+    working_dir: /app
+    environment:
+      - SPARK_MODE=client
+      - KAFKA_BOOTSTRAP=kafka:9092
+      - KAFKA_TOPIC=network-traffic
+      - PG_HOST=postgres
+      - PG_PORT=5432
+      - PG_DB=ddos
+      - PG_USER=ddos_app
+      - PG_PASSWORD=ddos_pass
+    command: >
+      /opt/spark/bin/spark-submit
+      --master spark://spark-master:7077
+      --packages org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.7,org.postgresql:postgresql:42.6.0
+      --conf spark.sql.streaming.checkpointLocation=/app/checkpoints
+      --conf spark.jars.ivy=/tmp/.ivy2
+      --conf spark.driver.extraJavaOptions="-Duser.home=/tmp"
+      --conf spark.executor.extraJavaOptions="-Duser.home=/tmp"
+      /app/src/streaming/spark_streaming.py
+      --kafka-bootstrap kafka:9092
+      --kafka-topic network-traffic
+      --pg-host postgres
+      --pg-port 5432
+      --pg-database ddos
+      --pg-user ddos_app
+      --pg-password ddos_pass
+    volumes:
+      - ./:/app
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./checkpoints:/app/checkpoints
+      - ivy_cache:/tmp/.ivy2
+    networks:
+      - ddos-net
+    depends_on:
+      spark-master:
+        condition: service_started
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+
+  python-app:
+    build:
+      context: .
+      dockerfile: Dockerfile.python
+    container_name: python-app
+    working_dir: /app
+    volumes:
+      - ./:/app
+      - ./data:/app/data
+      - ./models:/app/models
+      - ./reports:/app/reports
+    networks:
+      - ddos-net
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+    command: tail -f /dev/null
+
+  # NEW: Prometheus to scrape Spark driver's metrics on :8000
+  prometheus:
+    image: prom/prometheus
+    container_name: prometheus
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "9090:9090"
+    networks:
+      - ddos-net
+    depends_on:
+      - spark-master
+
+  grafana:
+    image: grafana/grafana:10.0.3
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+      - GF_INSTALL_PLUGINS=grafana-clock-panel,grafana-simple-json-datasource
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/dashboards:/etc/grafana/provisioning/dashboards
+      - ./grafana/datasources:/etc/grafana/provisioning/datasources
+    networks:
+      - ddos-net
+    depends_on:
+      - prometheus
+
+  flink-jobmanager:
+    build:
+      context: .
+      dockerfile: Dockerfile.flink
+    container_name: flink-jobmanager
+    command: jobmanager
+    ports: 
+      - "8082:8081"
+    environment:
+      JOB_MANAGER_RPC_ADDRESS: flink-jobmanager
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        taskmanager.numberOfTaskSlots: 2
+    volumes:
+      - ./src:/app/src
+      - ./data:/app/data
+      - flink_checkpoints:/tmp/flink-checkpoints
+      - flink_state:/tmp/flink-state
+    networks:
+      - ddos-net
+    depends_on:
+      kafka:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8081/overview || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
+  flink-taskmanager:
+    build:
+      context: .
+      dockerfile: Dockerfile.flink
+    command: taskmanager
+    environment:
+      JOB_MANAGER_RPC_ADDRESS: flink-jobmanager
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        taskmanager.numberOfTaskSlots: 2
+    volumes:
+      - ./src:/app/src
+      - ./data:/app/data
+      - flink_checkpoints:/tmp/flink-checkpoints
+      - flink_state:/tmp/flink-state
+    networks:
+      - ddos-net
+    depends_on:
+      flink-jobmanager:
+        condition: service_healthy
+    deploy:
+      replicas: 2
+
+networks:
+  ddos-net:
+    driver: bridge
+
+volumes:
+  pgdata:
+  redis_data:
+  zk_data:
+  zk_logs:
+  kafka_data:
+  grafana_data:
+  flink_checkpoints:
+  flink_state:
+  ivy_cache:
